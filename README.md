@@ -125,8 +125,8 @@ flowchart LR
 
 ```bash
 # 1. 克隆仓库并准备环境变量
-git clone https://github.com/kelokelo1/E-Commerce-Risk-Control.git
-cd E-Commerce-Risk-Control
+git clone https://github.com/liu-yang-code/ecommerce-risk-control.git
+cd ecommerce-risk-control
 cp .env.example .env
 
 # 2. 启动基础设施容器（PostgreSQL / Redis / Kafka / Neo4j / Mailpit / Prometheus / Grafana）

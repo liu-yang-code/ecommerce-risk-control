@@ -55,7 +55,7 @@ async def business_caller(
     x_service_token: Annotated[str | None, Header()] = None,
     x_caller: Annotated[str | None, Header()] = None,
 ) -> str:
-    """模拟电商调用方身份（服务令牌）。不能直接写风控案件与审计。"""
+    """模拟电商调用方身份（服务令牌）。不能直接去写风控案件与审计。"""
     if not x_service_token or not verify_service_token(x_service_token):
         raise PermissionDenied("服务身份校验失败：缺少或错误的 X-Service-Token")
     return x_caller or "business-service"

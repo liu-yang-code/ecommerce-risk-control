@@ -105,7 +105,7 @@ flowchart LR
 
 | 层次 | 技术选型 | 职责说明 |
 | --- | --- | --- |
-| **基础设施** | PostgreSQL 16、Redis 7.4、Kafka 3.9 (KRaft)、Neo4j 5.26、Mailpit、Prometheus、Grafana | 全部使用官方镜像，`docker compose up -d` 一键拉起 |
+| **基础设施** | PostgreSQL 17（ParadeDB）、Redis 7.4、Kafka 3.9 (KRaft)、Neo4j 5.26.35、Mailpit、Prometheus、Grafana | 镜像版本与远端虚拟机环境对齐；`docker compose up -d` 一键拉起 |
 | **后端服务** | Python 3.12、FastAPI、SQLAlchemy 2.0 (asyncpg)、redis-py、aiokafka、Neo4j Driver | 异步事件网关、双路径特征引擎、规则与模型运行时、案件与审计服务 |
 | **机器学习** | scikit-learn (`HistGradientBoosting`) | 真实训练、评估、模型注册、版本切换与遮挡法可核查解释 |
 | **前端控制台** | React 18、TypeScript 5.7、Vite、Ant Design 5、ECharts、TanStack Query | 态势看板、可视化规则条件树、图谱分析与多角色工作台 |
@@ -119,9 +119,16 @@ flowchart LR
 
 - **Docker Desktop / Docker Engine 24+**（支持 `docker compose` v2，建议机器内存 16 GB）
 - **Python 3.12+**
+- **uv**（后端依赖由 `backend/pyproject.toml` 和 `backend/uv.lock` 管理）
 - **Node.js 20+**
 
 ### 启动依赖与前后端
+
+> 当前工作区已有一套运行在 `192.168.10.128` 的独立 Compose 项目
+> `ecom-risk-control`：PostgreSQL 17（ParadeDB）、Redis 7.4、Neo4j 5.26.35、
+> Kafka 3.9 和 Mailpit。连接参数已写入根目录 `.env`，不需要再执行下面的复制
+> `.env` 和启动本机容器两步。远端部署、端口与资源限制见
+> [远端依赖说明](docs/remote-dependencies.md)。
 
 ```bash
 # 1. 克隆仓库并准备环境变量
@@ -135,17 +142,15 @@ docker compose ps   # 等待依赖状态全部为 healthy（首次约 1 分钟�
 
 # 3. 初始化并启动后端
 cd backend
-python -m venv .venv
-# Windows PowerShell:
-./.venv/Scripts/python.exe -m pip install -r requirements.txt
-./.venv/Scripts/python.exe -m scripts.init_db            # 建表并收紧审计表权限
-./.venv/Scripts/python.exe -m scripts.seed_demo          # 写入演示账号、规则策略与四类场景数据
-./.venv/Scripts/python.exe -m scripts.train_and_publish  # 训练并发布初始风控模型
+uv sync --frozen                                         # 按 uv.lock 安装后端依赖
+uv run python -m scripts.init_db                         # 建表并收紧审计表权限
+uv run python -m scripts.seed_demo                       # 写入演示账号、规则策略与四类场景数据
+uv run python -m scripts.train_and_publish               # 训练并发布初始风控模型
 bash scripts/run_api.sh                                  # 默认监听 0.0.0.0:8000
 
 # 4. 启动前端（另开终端）
 cd frontend
-npm install
+npm ci
 npm run dev                                              # 默认监听 http://localhost:5174
 ```
 

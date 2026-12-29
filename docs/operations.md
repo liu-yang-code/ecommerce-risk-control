@@ -10,6 +10,7 @@
 | 磁盘 | 20 GB 可用 | 40 GB | Docker 镜像约 3.5 GB，数据卷随演示数据增长 |
 | Docker | 24+ | Docker Desktop 4.4x | 需支持 `docker compose` v2 |
 | Python | 3.12 | 3.12 | 后端与验收脚本 |
+| uv | 0.4+ | 最新版 | 后端依赖与虚拟环境管理（`backend/pyproject.toml` / `uv.lock`） |
 | Node.js | 20+ | 22+ | 仅前端需要 |
 
 ## 2. 首次部署
@@ -22,16 +23,15 @@ docker compose up -d          # 启动全部依赖
 docker compose ps             # 等待全部 healthy
 
 cd backend
-python -m venv .venv
-./.venv/Scripts/python.exe -m pip install -r requirements.txt
+uv sync --frozen
 
-./.venv/Scripts/python.exe -m scripts.init_db        # 建表 + 收紧 audit_logs 权限
-./.venv/Scripts/python.exe -m scripts.seed_demo      # 演示账号 + 商品券 + 规则策略 + 四类风险场景数据
-./.venv/Scripts/python.exe -m scripts.train_and_publish   # 训练并发布风险模型
+uv run python -m scripts.init_db        # 建表 + 收紧 audit_logs 权限
+uv run python -m scripts.seed_demo      # 演示账号 + 商品券 + 规则策略 + 四类风险场景数据
+uv run python -m scripts.train_and_publish   # 训练并发布风险模型
 bash scripts/run_api.sh                               # 启动后端（前台）
 
 # 另开终端
-cd frontend && npm install && npm run dev             # http://localhost:5174
+cd frontend && npm ci && npm run dev                  # http://localhost:5174
 ```
 
 ### Windows 端口注意事项

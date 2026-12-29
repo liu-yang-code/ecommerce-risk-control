@@ -6,7 +6,8 @@ x-restart: &restart
 services:
   postgres:
     <<: *restart
-    image: postgres:16-alpine
+    # 与虚拟机现有 knowledge_manager 环境保持一致的主版本（PostgreSQL 17 / ParadeDB）
+    image: paradedb/paradedb:17-v0.28.4
     container_name: rc-postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-risk}
@@ -22,13 +23,15 @@ services:
     command:
       - postgres
       - -c
-      - max_connections=300
+      - max_connections=${POSTGRES_MAX_CONNECTIONS:-300}
       - -c
-      - shared_buffers=512MB
+      - shared_buffers=${POSTGRES_SHARED_BUFFERS:-256MB}
       - -c
-      - work_mem=16MB
+      - work_mem=${POSTGRES_WORK_MEM:-16MB}
       - -c
       - log_min_duration_statement=500
+    shm_size: ${POSTGRES_SHM_SIZE:-128mb}
+    mem_limit: ${POSTGRES_MEM_LIMIT:-1g}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-risk} -d ${POSTGRES_DB:-riskdb}"]
       interval: 5s
@@ -39,7 +42,8 @@ services:
     <<: *restart
     image: redis:7.4-alpine
     container_name: rc-redis
-    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1", "--maxmemory", "${REDIS_MAXMEMORY:-512mb}", "--maxmemory-policy", "noeviction"]
+    mem_limit: ${REDIS_MEM_LIMIT:-640m}
     ports:
       - "${REDIS_PORT:-6379}:6379"
     volumes:
@@ -60,7 +64,7 @@ services:
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,PLAINTEXT_HOST://:29092
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:${KAFKA_HOST_PORT:-29092}
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://${KAFKA_ADVERTISE_HOST:-localhost}:${KAFKA_HOST_PORT:-29092}
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
@@ -72,7 +76,8 @@ services:
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
       KAFKA_LOG_RETENTION_HOURS: 168
       # 本机内存有限，收敛 Kafka 堆占用（演示规模下 512m 足够）
-      KAFKA_HEAP_OPTS: "-Xmx512m -Xms256m"
+      KAFKA_HEAP_OPTS: "-Xmx${KAFKA_HEAP_MAX:-512m} -Xms${KAFKA_HEAP_INITIAL:-256m}"
+    mem_limit: ${KAFKA_MEM_LIMIT:-1g}
     ports:
       - "${KAFKA_HOST_PORT:-29092}:29092"
     volumes:
@@ -86,27 +91,30 @@ services:
 
   neo4j:
     <<: *restart
-    image: neo4j:5.26-community
+    # 与虚拟机现有 knowledge_manager 环境保持一致的补丁版本
+    image: neo4j:5.26.35-community
     container_name: rc-neo4j
     environment:
       NEO4J_AUTH: ${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-risk_graph_pass}
-      NEO4J_server_memory_heap_initial__size: 384m
-      NEO4J_server_memory_heap_max__size: 768m
-      NEO4J_server_memory_pagecache_size: 384m
+      NEO4J_server_memory_heap_initial__size: ${NEO4J_HEAP_INITIAL:-384m}
+      NEO4J_server_memory_heap_max__size: ${NEO4J_HEAP_MAX:-768m}
+      NEO4J_server_memory_pagecache_size: ${NEO4J_PAGECACHE:-384m}
+      NEO4J_server_default__listen__address: 0.0.0.0
+      NEO4J_dbms_usage__report_enabled: "false"
       NEO4J_dbms_security_auth__minimum__password__length: 4
-      NEO4J_PLUGINS: '["apoc"]'
-      NEO4J_dbms_connector_bolt_listen__address: ":7687"
+      TZ: Asia/Shanghai
     ports:
       - "${NEO4J_HTTP_PORT:-7474}:7474"
       - "${NEO4J_BOLT_PORT:-7687}:7687"
     volumes:
       - neo4jdata:/data
       - neo4jlogs:/logs
+    mem_limit: ${NEO4J_MEM_LIMIT:-2g}
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:7474 >/dev/null 2>&1 || exit 1"]
-      interval: 10s
-      timeout: 10s
-      retries: 30
+      test: ["CMD-SHELL", "wget -qO- http://localhost:7474/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
       start_period: 40s
 
   mailpit:
@@ -119,6 +127,7 @@ services:
     ports:
       - "${MAILPIT_SMTP_PORT:-1025}:1025"
       - "${MAILPIT_UI_PORT:-8025}:8025"
+    mem_limit: ${MAILPIT_MEM_LIMIT:-128m}
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 10s

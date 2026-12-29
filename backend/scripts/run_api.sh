@@ -11,13 +11,16 @@
 #   因此多 worker 不会重复执行，但会带来少量冗余调度。演示场景默认单 worker。
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PY="./.venv/Scripts/python.exe"
-if [ ! -f "$PY" ]; then
-  echo "未找到虚拟环境，请先执行: python -m venv .venv && ./.venv/Scripts/python.exe -m pip install -r requirements.txt" >&2
+if ! command -v uv >/dev/null 2>&1; then
+  echo "未找到 uv，请先安装 uv 并执行: cd backend && uv sync --frozen" >&2
+  exit 1
+fi
+if [ ! -d ".venv" ]; then
+  echo "未找到虚拟环境，请先执行: cd backend && uv sync --frozen" >&2
   exit 1
 fi
 WORKERS="${APP_WORKERS:-1}"
-exec "$PY" -m uvicorn app.main:app \
+exec uv run --frozen python -m uvicorn app.main:app \
   --host "${APP_HOST:-0.0.0.0}" \
   --port "${APP_PORT:-8000}" \
   --workers "$WORKERS" \
